@@ -82,34 +82,37 @@ def show_episodes(repo_id, root):
         print(f"  {r.episode_index:5d}  {r.length:5d} frames  {r.length / fps:6.1f}s  {task}")
 
 
-def signature(info):
-    return {k: (v["dtype"], tuple(v.get("shape") or ())) for k, v in info["features"].items()}
+def _diff(a, b, path=""):
+    """Paths of the sub-fields that differ between two feature definitions."""
+    if isinstance(a, dict) and isinstance(b, dict):
+        return [d for k in sorted(a.keys() | b.keys()) for d in _diff(a.get(k), b.get(k), f"{path}.{k}" if path else k)]
+    return [] if a == b else [f"{path or 'value'}: {b!r} (reference: {a!r})"]
 
 
-def compare(rows) -> bool:
-    """Print merge-compatibility of all datasets against the first one. Returns True if compatible."""
-    ref_id, ref_root = rows[0]
-    ref = read_info(ref_root)
-    ref_sig = signature(ref)
+def compare_infos(items, merge_hints=False) -> bool:
+    """items: [(repo_id, info_dict)]. Checks what LeRobot's merge checks: fps, robot_type and the
+    complete feature definitions (incl. joint names and video metadata). Returns True if mergeable."""
+    ref_id, ref = items[0]
     ok = True
     print(f"\nMerge compatibility (reference: {ref_id})")
-    for repo_id, root in rows[1:]:
-        info = read_info(root)
-        sig = signature(info)
+    for repo_id, info in items[1:]:
         problems = []
         if info["fps"] != ref["fps"]:
-            problems.append(f"fps {info['fps']} != {ref['fps']}")
+            problems.append(f"fps {info['fps']} != {ref['fps']}  (can't be fixed by renaming)")
         if info.get("robot_type") != ref.get("robot_type"):
-            problems.append(f"robot_type '{info.get('robot_type')}' != '{ref.get('robot_type')}'  "
-                            f"-> set_robot_type.py --repo_ids {repo_id} --robot_type {ref.get('robot_type')}")
-        missing = [k for k in ref_sig if k not in sig]
-        extra = [k for k in sig if k not in ref_sig]
+            fix = (f"--robot_type {ref.get('robot_type')}" if merge_hints
+                   else f"set_robot_type.py --repo_ids {repo_id} --robot_type {ref.get('robot_type')}")
+            problems.append(f"robot_type '{info.get('robot_type')}' != '{ref.get('robot_type')}'  -> {fix}")
+        feats, ref_feats = info["features"], ref["features"]
+        missing = [k for k in ref_feats if k not in feats]
+        extra = [k for k in feats if k not in ref_feats]
         if missing or extra:
-            problems.append(f"keys differ: missing {missing or '-'}, extra {extra or '-'}  "
-                            f"-> rename_camera.py (different names) or remove_feature (extra camera)")
-        for k in ref_sig.keys() & sig.keys():
-            if ref_sig[k] != sig[k]:
-                problems.append(f"{k}: {sig[k]} != {ref_sig[k]}")
+            fix = ("--rename (different names), or drop the extra camera with remove_feature" if merge_hints
+                   else "rename_camera.py (different names) or remove_feature (extra camera)")
+            problems.append(f"keys differ: missing {missing or '-'}, extra {extra or '-'}  -> {fix}")
+        for k in ref_feats.keys() & feats.keys():
+            for d in _diff(ref_feats[k], feats[k]):
+                problems.append(f"{k}.{d}")
         if problems:
             ok = False
             print(f"  ✗ {repo_id}")
@@ -119,6 +122,11 @@ def compare(rows) -> bool:
             print(f"  ✓ {repo_id}")
     print("All datasets can be merged." if ok else "Fix the issues above before merging.")
     return ok
+
+
+def compare(rows) -> bool:
+    """rows: [(repo_id, local_root)]."""
+    return compare_infos([(repo_id, read_info(root)) for repo_id, root in rows])
 
 
 def main():

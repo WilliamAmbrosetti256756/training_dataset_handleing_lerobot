@@ -366,12 +366,31 @@ python scripts/dataset/merge_datasets.py BUasY3Phospo/quality BUasY3Phospo/candy
     --output_repo_id BUasY3Phospo/all_real_v2 --push
 ```
 
-Before merging, the script checks:
+**Inputs with different camera names or robot types** can be harmonized during the merge, without changing the input datasets:
 
-1. **Compatibility:** same `fps`, `robot_type` and features (camera names, shapes). If not, it says what differs and which script fixes it ([rename cameras](#27-rename-cameras), [set robot type](#28-change-the-robot-type), or drop an extra camera with [`remove_feature`](#210-other-edits-with-lerobots-tools)).
-2. **No overlap:** no episode is in two inputs. This catches e.g. merging `all_real` with `quality` (already inside it). Use `--allow_duplicates` to merge anyway, or `--skip_duplicate_check` to skip this check.
+```bash
+python scripts/dataset/merge_datasets.py BUasY3Phospo/scripted_twin_accurate_candy \
+    BUasY3Phospo/candy_pick_sim BUasY3Phospo/joy_sim --output_repo_id BUasY3Phospo/sim_scripted_joy \
+    --rename '{"observation.images.teacher": "observation.images.top", "observation.images.student": "observation.images.wrist"}' \
+    --robot_type so100 --push
+```
 
-Episodes are numbered in the order the datasets are given. Missing inputs are downloaded first.
+| Option | Effect |
+|---|---|
+| `--rename` | JSON map of camera keys to rename, applied to every input that has them. `teacher` = `top`, `student` = `wrist` |
+| `--robot_type` | Set this `robot_type` on every input (`so100` matches the real-robot datasets) |
+| `--allow_duplicates` / `--skip_duplicate_check` | Merge even if inputs share episodes / skip that check |
+| `--push` / `--public` / `-y` | Upload the result / make a new repo public / don't ask |
+
+What happens, in order:
+
+1. **Metadata check, before any big download:** same `fps`, `robot_type` and features (camera names, shapes, joint names, video settings, exactly as LeRobot requires), after applying `--rename` / `--robot_type`. If something still differs, it says what and how to fix it, and stops.
+2. **Download** of inputs that aren't cached.
+3. **Harmonize** inputs that need renaming in a temporary copy (videos are hard-linked: fast, no extra disk space, originals untouched).
+4. **No overlap:** no episode may be in two inputs. This catches e.g. merging `all_real` with `quality` (already inside it).
+5. **Merge,** with episodes numbered in the order the datasets are given, then push if asked.
+
+A different `fps` or resolution can't be fixed this way; an extra camera can be dropped with [`remove_feature`](#210-other-edits-with-lerobots-tools) first.
 
 **How the current datasets relate** (from `check_duplicates.py`):
 
@@ -497,7 +516,7 @@ Notes: without `--new_repo_id`, edits replace the dataset (backup `<name>_old`).
 
 | Problem | Fix |
 |---|---|
-| `Same fps / robot_type / features is expected` when merging | Run `dataset_info.py <a> <b> --compare` and follow its hints |
+| Merge says inputs are not compatible | Add `--rename` / `--robot_type` to the merge command ([2.6](#26-merge-datasets)) |
 | `not in the local cache` | `download_dataset.py <id>` first |
 | `not found on the Hub (or no access)` | Wrong name, private repo of another org, or the dataset only exists locally on another machine |
 | Video decoding errors | Install FFmpeg (see [Setup](#quick-start-on-a-new-machine)), or `--dataset.video_backend=pyav` |
