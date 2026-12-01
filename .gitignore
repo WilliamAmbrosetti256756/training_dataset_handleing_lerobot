@@ -1,0 +1,19 @@
+# Environment (rebuild with: bash setup.sh)
+.venv/
+.uv/
+ffmpeg/
+__pycache__/
+.cache/
+
+# Secrets - never commit
+.env
+.hf/token
+.hf/stored_tokens
+
+# Large data: datasets cache, checkpoints, logs
+.hf/
+outputs/
+wandb/
+
+# gh config
+.config/gh/
