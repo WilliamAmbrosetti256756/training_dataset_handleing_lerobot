@@ -39,7 +39,8 @@ if [ -d "$ROOT/ffmpeg/lib" ]; then   # FFmpeg for video decoding (GPU-kernel set
   if command -v gpu >/dev/null 2>&1; then ENV+=(LD_LIBRARY_PATH="$ROOT/ffmpeg/lib")
   else ENV+=(LD_LIBRARY_PATH="$ROOT/ffmpeg/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"); fi
 fi
-CMD=("$ROOT/.venv/bin/lerobot-train" --config_path="$CONFIG" --resume=true "$@")
+VENV="${VENV:-.venv}"   # Python env to run in (.venv-pi for pi0 / pi05)
+CMD=("$ROOT/$VENV/bin/lerobot-train" --config_path="$CONFIG" --resume=true "$@")
 
 if [ -n "${DRY_RUN:-}" ]; then
   printf '%q ' env "${ENV[@]/WANDB_API_KEY=*/WANDB_API_KEY=***}" "${CMD[@]}"; echo; exit 0

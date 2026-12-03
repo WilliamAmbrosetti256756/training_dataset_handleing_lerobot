@@ -23,8 +23,10 @@ NUM_WORKERS="${NUM_WORKERS:-8}"
 SAVE_FREQ="${SAVE_FREQ:-5000}"                         # checkpoint every N steps
 KERNEL="${KERNEL:-20g}"                                # GPU kernel size: 4g, 8g, 12g, 20g, full
 WANDB="${WANDB:-true}"                                 # W&B logging (needs WANDB_API_KEY in .env)
+VENV="${VENV:-.venv}"                                  # Python env to run in (.venv-pi for pi0 / pi05)
 # Dataset camera names -> names SmolVLA expects. Check yours with: python scripts/dataset/dataset_info.py <dataset>
-RENAME_MAP="${RENAME_MAP:-{\"observation.images.top\": \"observation.images.camera1\", \"observation.images.wrist\": \"observation.images.camera2\"}}"
+SMOLVLA_RENAME_MAP='{"observation.images.top": "observation.images.camera1", "observation.images.wrist": "observation.images.camera2"}'
+RENAME_MAP="${RENAME_MAP:-$SMOLVLA_RENAME_MAP}"        # (separate variable: a literal { } inside ${..:-..} breaks overrides)
 # ------------------------------------------------------------------------------------------------------
 
 OUTPUT_DIR="outputs/train/$RUN_NAME"
@@ -42,7 +44,7 @@ if [ -d "$ROOT/ffmpeg/lib" ]; then   # FFmpeg for video decoding (GPU-kernel set
   else ENV+=(LD_LIBRARY_PATH="$ROOT/ffmpeg/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"); fi
 fi
 
-CMD=("$ROOT/.venv/bin/lerobot-train"
+CMD=("$ROOT/$VENV/bin/lerobot-train"
   --dataset.repo_id="$DATASET"
   --policy.path="$BASE_MODEL"
   --policy.device=cuda

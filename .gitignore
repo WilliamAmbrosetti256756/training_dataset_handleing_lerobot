@@ -1,5 +1,5 @@
-# Environment (rebuild with: bash setup.sh)
-.venv/
+# Environments (rebuild with: bash setup.sh); .venv* also covers extra envs like .venv-pi (pi0 / pi05)
+.venv*/
 .uv/
 ffmpeg/
 __pycache__/
@@ -10,10 +10,17 @@ __pycache__/
 .hf/token
 .hf/stored_tokens
 
-# Large data: datasets cache, checkpoints, logs
+# Large data: datasets + base model cache (.hf), checkpoints, logs
 .hf/
 outputs/
 wandb/
+
+# Model weights saved anywhere else (download again from the Hub instead)
+*.safetensors
+*.pt
+*.pth
+*.ckpt
+*.onnx
 
 # gh config
 .config/gh/
